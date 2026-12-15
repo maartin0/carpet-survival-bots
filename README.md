@@ -2,11 +2,11 @@
 
 This mod allows any player to spawn and control a single Carpet bot in survival mode, bringing a powerful automation tool to all players.
 
-Designed for Fabric 1.21, contributions are welcome
+Designed for Fabric on Minecraft 26.3 and 26.4, contributions are welcome
 
 ## Installation
 
-Download the [latest release](https://github.com/maartin0/carpet-survival-bots/releases/latest) and make sure you also have [carpet](https://github.com/gnembon/fabric-carpet/releases/latest) installed.
+Download the [latest release](https://github.com/maartin0/carpet-survival-bots/releases/latest) and make sure you also have [carpet](https://github.com/gnembon/fabric-carpet/releases/latest) and [Fabric API](https://modrinth.com/mod/fabric-api) installed.
 
 Also available on [Modrinth](https://modrinth.com/mod/carpet-survival-bots).
 
@@ -20,6 +20,8 @@ To spawn your bot at your current location and orientation, run:
 ```bash
 /bot spawn
 ```
+
+Your bot is automatically removed once you haven't been online for 24 hours. Server owners can change this with `expiry_hours` in `config/carpet-survival-bots.toml` (decimals allowed, `0` disables it).
 
 ### Controlling your bot
 
