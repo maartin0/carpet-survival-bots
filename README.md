@@ -21,7 +21,7 @@ To spawn your bot at your current location and orientation, run:
 /bot spawn
 ```
 
-Your bot is automatically removed once you haven't been online for 24 hours. Server owners can change this with `expiry_hours` in `config/carpet-survival-bots.toml` (decimals allowed, `0` disables it).
+By default, bots are never removed. Server owners can set `expiry_hours` in `config/carpet-survival-bots.toml` to remove a player's bot once they haven't been online for that many hours (decimals allowed, `0` disables it).
 
 ### Controlling your bot
 

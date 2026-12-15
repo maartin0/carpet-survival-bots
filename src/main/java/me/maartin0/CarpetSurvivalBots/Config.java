@@ -11,11 +11,11 @@ import java.nio.file.Path;
  * Only flat {@code key = value} lines are supported, which is all this mod needs.
  */
 public class Config {
-    private static final double DEFAULT_EXPIRY_HOURS = 24;
+    private static final double DEFAULT_EXPIRY_HOURS = 0;
     private static final String DEFAULT_FILE = """
             # Hours a player can be offline before their /bot is removed.
-            # Decimals are allowed (e.g. 0.5). Set to 0 to never remove bots.
-            expiry_hours = 24
+            # Decimals are allowed (e.g. 0.5). 0 (the default) never removes bots.
+            expiry_hours = 0
             """;
 
     static double expiryHours = DEFAULT_EXPIRY_HOURS;
@@ -41,7 +41,8 @@ public class Config {
             Main.LOGGER.warn("Couldn't read {}, using defaults", path, e);
             expiryHours = DEFAULT_EXPIRY_HOURS;
         }
-        Main.LOGGER.info("Bot expiry: {} hours", expiryHours);
+        if (expiryHours == 0) Main.LOGGER.info("Bot expiry: disabled");
+        else Main.LOGGER.info("Bot expiry: {} hours", expiryHours);
     }
 
     private static double parseHours(String value) {
