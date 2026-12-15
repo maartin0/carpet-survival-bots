@@ -1,5 +1,6 @@
 package me.maartin0.CarpetSurvivalBots;
 
+import carpet.CarpetSettings;
 import carpet.fakes.ServerPlayerInterface;
 import carpet.helpers.EntityPlayerActionPack;
 import carpet.helpers.EntityPlayerActionPack.ActionType;
@@ -12,9 +13,11 @@ import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.arguments.coordinates.RotationArgument;
 import net.minecraft.commands.arguments.coordinates.Vec3Argument;
 import net.minecraft.core.Direction;
+import net.minecraft.core.UUIDUtil;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.server.players.NameAndId;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.phys.Vec2;
 
@@ -114,6 +117,10 @@ public class BotCommand {
     }
 
     private static int spawn(CommandContext<CommandSourceStack> context) {
+        if (!(context.getSource().getEntity() instanceof ServerPlayer player) || player.gameMode() != GameType.SURVIVAL) {
+            context.getSource().sendFailure(Component.literal("You can only spawn your bot while in survival mode"));
+            return 0;
+        }
         ServerPlayer existing = getPlayer(context);
         if (existing != null) {
             reply(context, String.format("Your bot is already spawned! It's at %s", formatLocation(existing)));
@@ -123,6 +130,9 @@ public class BotCommand {
         Vec2 facing = source.getRotation();
         String botName = getPlayerName(context);
         BotExpiry.markSeen(botName);
+        if (CarpetSettings.allowSpawningOfflinePlayers) {
+            source.getServer().services().nameToIdCache().add(new NameAndId(UUIDUtil.createOfflinePlayerUUID(botName), botName));
+        }
         EntityPlayerMPFake.createFake(
                 botName,
                 source.getServer(),
