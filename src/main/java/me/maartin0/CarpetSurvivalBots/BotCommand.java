@@ -1,33 +1,32 @@
 package me.maartin0.CarpetSurvivalBots;
 
-import carpet.commands.PlayerCommand;
 import carpet.fakes.ServerPlayerInterface;
 import carpet.helpers.EntityPlayerActionPack;
 import carpet.helpers.EntityPlayerActionPack.ActionType;
 import carpet.patches.EntityPlayerMPFake;
 import com.mojang.brigadier.Command;
 import com.mojang.brigadier.CommandDispatcher;
-import com.mojang.brigadier.arguments.IntegerArgumentType;
 import com.mojang.brigadier.builder.LiteralArgumentBuilder;
 import com.mojang.brigadier.context.CommandContext;
-import net.minecraft.command.argument.*;
+import net.minecraft.commands.CommandSourceStack;
+import net.minecraft.commands.arguments.coordinates.RotationArgument;
+import net.minecraft.commands.arguments.coordinates.Vec3Argument;
+import net.minecraft.core.Direction;
+import net.minecraft.network.chat.Component;
 import net.minecraft.server.MinecraftServer;
-import net.minecraft.server.command.ServerCommandSource;
-import net.minecraft.server.network.ServerPlayerEntity;
-import net.minecraft.text.Text;
-import net.minecraft.util.math.Direction;
-import net.minecraft.util.math.Vec2f;
-import net.minecraft.world.GameMode;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.level.GameType;
+import net.minecraft.world.phys.Vec2;
 
 import java.util.function.Consumer;
 
-import static net.minecraft.server.command.CommandManager.literal;
-import static net.minecraft.server.command.CommandManager.argument;
+import static net.minecraft.commands.Commands.argument;
+import static net.minecraft.commands.Commands.literal;
 
-public class BotCommand extends PlayerCommand {
+public class BotCommand {
 
-    public static void register(CommandDispatcher<ServerCommandSource> dispatcher) {
-        LiteralArgumentBuilder<ServerCommandSource> command = literal("bot")
+    public static void register(CommandDispatcher<CommandSourceStack> dispatcher) {
+        LiteralArgumentBuilder<CommandSourceStack> command = literal("bot")
             .then(literal("stop").executes(manipulation(EntityPlayerActionPack::stopAll)))
             .then(makeActionCommand("use", ActionType.USE))
             .then(makeActionCommand("jump", ActionType.JUMP))
@@ -38,8 +37,8 @@ public class BotCommand extends PlayerCommand {
             .then(makeDropCommand("dropStack", true))
             .then(makeActionCommand("swapHands", ActionType.SWAP_HANDS))
             .then(literal("hotbar")
-                    .then(argument("slot", IntegerArgumentType.integer(1, 9))
-                            .executes(c -> manipulate(c, ap -> ap.setSlot(IntegerArgumentType.getInteger(c, "slot"))))))
+                    .then(argument("slot", Args.integer(1, 9))
+                            .executes(c -> manipulate(c, ap -> ap.setSlot(Args.getInteger(c, "slot"))))))
             .then(literal("mount").executes(manipulation(ap -> ap.mount(true)))
                     .then(literal("anything").executes(manipulation(ap -> ap.mount(false)))))
             .then(literal("dismount").executes(manipulation(EntityPlayerActionPack::dismount)))
@@ -54,16 +53,16 @@ public class BotCommand extends PlayerCommand {
                     .then(literal("west").executes(manipulation(ap -> ap.look(Direction.WEST))))
                     .then(literal("up").executes(manipulation(ap -> ap.look(Direction.UP))))
                     .then(literal("down").executes(manipulation(ap -> ap.look(Direction.DOWN))))
-                    .then(literal("at").then(argument("position", Vec3ArgumentType.vec3())
-                            .executes(c -> manipulate(c, ap -> ap.lookAt(Vec3ArgumentType.getVec3(c, "position"))))))
-                    .then(argument("direction", RotationArgumentType.rotation())
-                            .executes(c -> manipulate(c, ap -> ap.look(RotationArgumentType.getRotation(c, "direction").toAbsoluteRotation(c.getSource())))))
+                    .then(literal("at").then(argument("position", Args.vec3())
+                            .executes(c -> manipulate(c, ap -> ap.lookAt(Vec3Argument.getVec3(c, "position"))))))
+                    .then(argument("direction", Args.rotation())
+                            .executes(c -> manipulate(c, ap -> ap.look(RotationArgument.getRotation(c, "direction").getRotation(c.getSource())))))
             ).then(literal("turn")
                     .then(literal("left").executes(manipulation(ap -> ap.turn(-90, 0))))
                     .then(literal("right").executes(manipulation(ap -> ap.turn(90, 0))))
                     .then(literal("back").executes(manipulation(ap -> ap.turn(180, 0))))
-                    .then(argument("rotation", RotationArgumentType.rotation())
-                            .executes(c -> manipulate(c, ap -> ap.turn(RotationArgumentType.getRotation(c, "rotation").toAbsoluteRotation(c.getSource())))))
+                    .then(argument("rotation", Args.rotation())
+                            .executes(c -> manipulate(c, ap -> ap.turn(RotationArgument.getRotation(c, "rotation").getRotation(c.getSource())))))
             ).then(literal("move").executes(manipulation(EntityPlayerActionPack::stopMovement))
                     .then(literal("forward").executes(manipulation(ap -> ap.setForward(1))))
                     .then(literal("backward").executes(manipulation(ap -> ap.setForward(-1))))
@@ -73,66 +72,71 @@ public class BotCommand extends PlayerCommand {
         dispatcher.register(command);
     }
 
-    private static LiteralArgumentBuilder<ServerCommandSource> makeActionCommand(String actionName, ActionType type) {
+    private static LiteralArgumentBuilder<CommandSourceStack> makeActionCommand(String actionName, ActionType type) {
         return literal(actionName)
                 .executes(manipulation(ap -> ap.start(type, EntityPlayerActionPack.Action.once())))
                 .then(literal("once").executes(manipulation(ap -> ap.start(type, EntityPlayerActionPack.Action.once()))))
                 .then(literal("continuous").executes(manipulation(ap -> ap.start(type, EntityPlayerActionPack.Action.continuous()))))
-                .then(literal("interval").then(argument("ticks", IntegerArgumentType.integer(1))
-                        .executes(c -> manipulate(c, ap -> ap.start(type, EntityPlayerActionPack.Action.interval(IntegerArgumentType.getInteger(c, "ticks")))))));
+                .then(literal("interval").then(argument("ticks", Args.integer(1, Integer.MAX_VALUE))
+                        .executes(c -> manipulate(c, ap -> ap.start(type, EntityPlayerActionPack.Action.interval(Args.getInteger(c, "ticks")))))));
     }
 
-    private static LiteralArgumentBuilder<ServerCommandSource> makeDropCommand(String actionName, boolean dropAll) {
+    private static LiteralArgumentBuilder<CommandSourceStack> makeDropCommand(String actionName, boolean dropAll) {
         return literal(actionName)
                 .then(literal("all").executes(manipulation(ap -> ap.drop(-2, dropAll))))
                 .then(literal("mainhand").executes(manipulation(ap -> ap.drop(-1, dropAll))))
                 .then(literal("offhand").executes(manipulation(ap -> ap.drop(40, dropAll))))
-                .then(argument("slot", IntegerArgumentType.integer(0, 40)).
-                        executes(c -> manipulate(c, ap -> ap.drop(IntegerArgumentType.getInteger(c, "slot"), dropAll))));
+                .then(argument("slot", Args.integer(0, 40)).
+                        executes(c -> manipulate(c, ap -> ap.drop(Args.getInteger(c, "slot"), dropAll))));
     }
 
-    private static String getPlayerName(CommandContext<ServerCommandSource> context) {
-        String name = context.getSource().getName();
-        if (name.length() >= 16) return "#" + name.substring(1);
-        else return "#" + name;
+    public static String botNameFor(String playerName) {
+        if (playerName.length() >= 16) return "#" + playerName.substring(1);
+        else return "#" + playerName;
     }
 
-    private static ServerPlayerEntity getPlayer(CommandContext<ServerCommandSource> context) {
+    private static String getPlayerName(CommandContext<CommandSourceStack> context) {
+        return botNameFor(context.getSource().getTextName());
+    }
+
+    private static ServerPlayer getPlayer(CommandContext<CommandSourceStack> context) {
         String playerName = getPlayerName(context);
         MinecraftServer server = context.getSource().getServer();
-        return server.getPlayerManager().getPlayer(playerName);
+        return server.getPlayerList().getPlayerByName(playerName);
     }
 
-    private static String formatLocation(ServerPlayerEntity entity) {
-        return String.format("%s %s %s in %s", entity.getBlockX(), entity.getBlockY(), entity.getBlockZ(), entity.getWorld().getRegistryKey().getValue().toString());
+    private static String formatLocation(ServerPlayer entity) {
+        return String.format("%s %s %s in %s", entity.getBlockX(), entity.getBlockY(), entity.getBlockZ(), entity.level().dimension().identifier().toString());
     }
 
-    private static void reply(CommandContext<ServerCommandSource> context, String message) {
-        context.getSource().sendFeedback(() -> Text.of(message), false);
+    private static void reply(CommandContext<CommandSourceStack> context, String message) {
+        context.getSource().sendSuccess(() -> Component.literal(message), false);
     }
 
-    private static int spawn(CommandContext<ServerCommandSource> context) {
-        ServerPlayerEntity existing = getPlayer(context);
+    private static int spawn(CommandContext<CommandSourceStack> context) {
+        ServerPlayer existing = getPlayer(context);
         if (existing != null) {
             reply(context, String.format("Your bot is already spawned! It's at %s", formatLocation(existing)));
             return 0;
         }
-        ServerCommandSource source = context.getSource();
-        Vec2f facing = source.getRotation();
+        CommandSourceStack source = context.getSource();
+        Vec2 facing = source.getRotation();
+        String botName = getPlayerName(context);
+        BotExpiry.markSeen(botName);
         EntityPlayerMPFake.createFake(
-                getPlayerName(context),
+                botName,
                 source.getServer(),
                 source.getPosition(),
                 facing.y, facing.x,
-                source.getWorld().getRegistryKey(),
-                GameMode.SURVIVAL,
+                source.getLevel().dimension(),
+                GameType.SURVIVAL,
                 false
         );
         return 1;
     }
 
-    private static int manipulate(CommandContext<ServerCommandSource> context, Consumer<EntityPlayerActionPack> action) {
-        ServerPlayerEntity player = getPlayer(context);
+    private static int manipulate(CommandContext<CommandSourceStack> context, Consumer<EntityPlayerActionPack> action) {
+        ServerPlayer player = getPlayer(context);
         if (player == null) {
             reply(context, "Can't get player from context");
             return 0;
@@ -141,7 +145,7 @@ public class BotCommand extends PlayerCommand {
         return 1;
     }
 
-    private static Command<ServerCommandSource> manipulation(Consumer<EntityPlayerActionPack> action) {
+    private static Command<CommandSourceStack> manipulation(Consumer<EntityPlayerActionPack> action) {
         return c -> manipulate(c, action);
     }
 }
