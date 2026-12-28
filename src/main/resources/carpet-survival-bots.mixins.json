@@ -1,0 +1,6 @@
+{
+  "required": true,
+  "package": "me.maartin0.CarpetSurvivalBots.mixin",
+  "compatibilityLevel": "JAVA_25",
+  "mixins": ["FakePlayerJoinMixin"]
+}
